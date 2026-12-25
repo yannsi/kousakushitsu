@@ -149,8 +149,10 @@ function shape(list) {
   }));
 }
 async function load() {
+  // 6秒待っても返事がなければあきらめて、前に読み込んだ内容か、登録済みの作品を出す
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 6000);
   try {
-    const res = await fetch(`https://api.github.com/users/${USER}/repos?per_page=100&type=owner&sort=created`);
+    const res = await fetch(`https://api.github.com/users/${USER}/repos?per_page=100&type=owner&sort=created`, { signal: ac.signal });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     try { localStorage.setItem('kousaku-cache', JSON.stringify({ at: Date.now(), data })); } catch (e) {}
@@ -162,7 +164,7 @@ async function load() {
       if (c && c.data) return { data: c.data, at: new Date(c.at) };
     } catch (e2) {}
     return { data: FALLBACK, at: null };
-  }
+  } finally { clearTimeout(timer); }
 }
 function newestOf(list) {
   return list.filter(i => i.made).sort((a, b) => b.made - a.made)[0] || null;
