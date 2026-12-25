@@ -178,6 +178,27 @@ function drawSparks(){
   sparks=sparks.filter(p=>p.life>0);
 }
 
+// ---- 光 ----
+// canvas の shadowBlur（ぼかし）は、線が増えるととても重い。
+// 線は「太くて薄い線」を重ねて、丸い光は先に作っておいた絵を貼って、光って見せる
+const glowCache=new Map();
+function glowDot(x,y,r,color){
+  let im=glowCache.get(color);
+  if(!im){
+    im=document.createElement('canvas');im.width=im.height=64;
+    const c=im.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
+    const at=a=>color.replace(')',` / ${a})`);
+    g.addColorStop(0,at(.8));g.addColorStop(.3,at(.4));g.addColorStop(.65,at(.1));g.addColorStop(1,at(0));
+    c.fillStyle=g;c.fillRect(0,0,64,64);glowCache.set(color,im);
+  }
+  ctx.drawImage(im,x-r,y-r,r*2,r*2);
+}
+function glowStroke(color,size,alpha){   // いま作ってある線のまわりを光らせる
+  ctx.strokeStyle=color;
+  for(const [w,a] of [[1,.018],[.86,.024],[.73,.032],[.61,.042],[.5,.056],[.4,.075],[.31,.1]]){ctx.globalAlpha=a*alpha;ctx.lineWidth=size*w;ctx.stroke()}
+  ctx.globalAlpha=1;
+}
+
 // ---- 描画 ----
 function drawString(s,now){
   const dx=s.bx-s.ax,dy=s.by-s.ay,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,age=(now-s.t0)/1000;
@@ -192,24 +213,24 @@ function drawString(s,now){
     i?ctx.lineTo(x,y):ctx.moveTo(x,y);
   }
   ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.shadowColor=`hsl(${s.hue},100%,60%)`;ctx.shadowBlur=16+30*g;
+  const col=`hsl(${s.hue} 100% 60%)`;
+  glowStroke(col,20+18*g,.65+.35*g);
   ctx.strokeStyle=`hsla(${s.hue},100%,60%,${.3+.45*g})`;ctx.lineWidth=5+4*g;ctx.stroke();
-  ctx.shadowBlur=0;ctx.strokeStyle=`hsla(${s.hue},100%,93%,${.65+.35*g})`;ctx.lineWidth=1.6;ctx.stroke();
+  ctx.strokeStyle=`hsla(${s.hue},100%,93%,${.65+.35*g})`;ctx.lineWidth=1.6;ctx.stroke();
   // 音の区切り（勘所のような目印）
   const n=notesOf(s);
   ctx.fillStyle=`hsla(${s.hue},100%,85%,.45)`;
   for(let k=1;k<n;k++){ctx.beginPath();ctx.arc(s.ax+dx*k/n,s.ay+dy*k/n,2,0,7);ctx.fill()}
   // 両端の留め具
   for(const [x,y] of [[s.ax,s.ay],[s.bx,s.by]]){
-    ctx.shadowColor=`hsl(${s.hue},100%,60%)`;ctx.shadowBlur=18;
+    glowDot(x,y,13,col);
     ctx.fillStyle=`hsla(${s.hue},100%,80%,.9)`;ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();
   }
-  ctx.shadowBlur=0;
   // 張った瞬間に光が端から端へ走る
   const bt=(now-s.born)/450;
   if(bt<1){const x=lerp(s.ax,s.bx,bt),y=lerp(s.ay,s.by,bt);
-    ctx.shadowColor='#fff';ctx.shadowBlur=30;ctx.fillStyle='#fff';
-    ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.shadowBlur=0}
+    glowDot(x,y,24,'hsl(0 0% 100%)');ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill()}
   // 鳴った音の名前
   const nt=(now-s.noteT)/700;
   if(s.note>=0&&nt<1){
@@ -222,22 +243,21 @@ function drawString(s,now){
 }
 function drawDraft(now){
   const p=draft.pa,q=draft.pb,ok=dist(p,q)>=80;
+  if(ok){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.lineCap='round';glowStroke('hsl(45 90% 63%)',18,.7)}
   ctx.setLineDash([1,11]);ctx.lineDashOffset=-now/25;ctx.lineCap='round';ctx.lineWidth=3.5;
-  ctx.shadowColor='#f5c84c';ctx.shadowBlur=ok?16:4;
   ctx.strokeStyle=ok?'rgba(255,222,120,.95)':'rgba(200,200,220,.5)';
   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.setLineDash([]);
   const r=11+2.5*Math.sin(now/120);ctx.lineWidth=2;
   for(const e of [p,q]){ctx.beginPath();ctx.arc(e.x,e.y,r,0,7);ctx.stroke()}
-  ctx.shadowBlur=0;
 }
 function drawHand(h){
   h.trail.forEach((t,i)=>{const a=(i+1)/h.trail.length;
     ctx.fillStyle=`rgba(150,220,255,${a*.35})`;ctx.beginPath();ctx.arc(t.x,t.y,1.5+a*3,0,7);ctx.fill()});
-  if(h.tip){ctx.shadowColor='#9fe3ff';ctx.shadowBlur=14;ctx.fillStyle='rgba(230,248,255,.95)';
-    ctx.beginPath();ctx.arc(h.tip.x,h.tip.y,5,0,7);ctx.fill();ctx.shadowBlur=0}
+  if(h.tip){glowDot(h.tip.x,h.tip.y,16,'hsl(198 100% 81%)');ctx.fillStyle='rgba(230,248,255,.95)';
+    ctx.beginPath();ctx.arc(h.tip.x,h.tip.y,5,0,7);ctx.fill()}
   if(!h.thumb)return;
-  if(h.pinch){ctx.shadowColor='#f5c84c';ctx.shadowBlur=20;ctx.fillStyle='rgba(255,220,110,.95)';
-    ctx.beginPath();ctx.arc(h.p.x,h.p.y,8,0,7);ctx.fill();ctx.shadowBlur=0;return}
+  if(h.pinch){glowDot(h.p.x,h.p.y,24,'hsl(45 90% 63%)');ctx.fillStyle='rgba(255,220,110,.95)';
+    ctx.beginPath();ctx.arc(h.p.x,h.p.y,8,0,7);ctx.fill();return}
   // つまむほど輪が縮む（あとどれだけで「つまみ」になるかの手がかり）
   const r=clamp(dist(h.thumb,h.idx)/2,6,70),near=clamp(1-(h.ratio-.32)/.6,0,1);
   ctx.strokeStyle=`rgba(255,220,110,${.15+.55*near})`;ctx.lineWidth=1.5;
