@@ -106,19 +106,35 @@ const SELF = ['kousakushitsu', 'yannsi.github.io', 'expo'];
 const NAMES = {
   'koe-qr': '声のQR', 'myaku-wo-miru': '脈を見る', 'ugoku-qr': '動くQR',
   'te-de-egaku': '手で描く', 'te-de-hiraku': '手でひらく', 'oto-wo-miru': '音を見る',
-  'yotei-hyo': '予定表メーカー', 'yt-fzf-sh': 'yt-fzf', 'kunkunshi': '工工四を撮ると鳴る三線',
-  'kyureki-calendar': '大きな字の旧暦カレンダー'
+  'yotei-hyo': 'つたえる帳', 'yt-fzf-sh': 'yt-fzf', 'kunkunshi': '工工四を撮ると鳴る三線',
+  'kyureki-calendar': '大きな字の旧暦カレンダー', 'kyoku-qr': '曲QR', 'tile-cipher': 'タイル暗号',
+  'te-yomi': '手を読む（部品）', 'te-de-tomosu': '手でともす', 'koe-de-uketsuke': '声で受付',
+  'okinawa-kurashi-mcp': '沖縄の暮らし情報 MCP', 'termux-asobi': 'Termuxあそび',
+  'esca_linux_installer': 'Esca Linux インストーラー', 'esca_linux_coffee_installer': 'Esca Linux インストーラー（coffee版）',
+  'esca-dotfiles': 'Esca Linux の設定ファイル集'
 };
-const KNOWN = ['koe-qr', 'myaku-wo-miru', 'ugoku-qr', 'te-de-egaku', 'te-de-hiraku', 'oto-wo-miru', 'yotei-hyo', 'kyureki-calendar', 'yt-fzf-sh'];
+// ページを持たないもの（GitHubにつながらないときの一覧で「道具・スクリプト」に入れる）
+const NO_PAGE = ['yt-fzf-sh', 'okinawa-kurashi-mcp', 'termux-asobi', 'esca_linux_installer', 'esca_linux_coffee_installer', 'esca-dotfiles'];
+// リポジトリの中の1ページとして置いた作品（自動では並ばないので、ここに書く）
+const EXTRA = [
+  { name: 'kousakushitsu/kuuchu-sen', title: '空中に線を張る', desc: '両手でつまんで引くと空中に光る線が張れて、指ではじくと琉球音階で鳴る',
+    made: '2026-11-26T18:10:13+00:00', page: `https://${USER}.github.io/kousakushitsu/kuuchu-sen/`, code: `https://github.com/${USER}/kousakushitsu/tree/main/kuuchu-sen` }
+];
+const KNOWN = Object.keys(NAMES);
 const NOTES = {
   'koe-qr': '声やメロディをQRに入れて、ネットなしで再生する', 'myaku-wo-miru': 'カメラで脈拍を測る',
   'ugoku-qr': 'QRを切り替えて表示し、ネットなしでデータを渡す', 'te-de-egaku': 'カメラで手の動きを読んで絵を描く',
   'te-de-hiraku': '手の形でサイトを開く', 'oto-wo-miru': 'マイクの音をスペクトログラムで見る',
-  'yotei-hyo': '大きな字の週間予定表を印刷・リンク共有する', 'yt-fzf-sh': 'YouTubeを検索・再生・保存するbash＋fzfのツール',
+  'yotei-hyo': '大きな字の週間予定表とメモを、印刷やリンクで渡す', 'yt-fzf-sh': 'YouTubeを検索・再生・保存するbash＋fzfのツール',
   'kunkunshi': '手書きの工工四を撮ると、三線の音で鳴らす',
-  'kyureki-calendar': '旧暦と沖縄の行事入りの大きな字のカレンダーを、A4・A3に印刷する'
+  'kyureki-calendar': '旧暦と沖縄の行事入りの大きな字のカレンダーを、A4・A3に印刷する',
+  'kyoku-qr': '楽譜を1枚のQRに入れて、ネットなしで鳴らす', 'tile-cipher': '言葉を4色の図形タイルや夜景の窓に隠し、カメラで読み戻す',
+  'te-yomi': 'カメラに映った手を読み取る、使い回しの部品', 'te-de-tomosu': '手の形で Raspberry Pi Pico W のLEDとサーボを動かす',
+  'koe-de-uketsuke': '話した内容をAIが聞き取り、受付票にまとめる試作', 'okinawa-kurashi-mcp': '旧暦・行事・潮・天気などを Claude の会話の中で答える',
+  'termux-asobi': 'スマホの電池やセンサーを bash で動かして遊ぶ道具箱', 'esca_linux_installer': 'Arch Linux を日本語環境まで対話形式で入れる',
+  'esca_linux_coffee_installer': 'デスクトップを COSMIC に絞ったインストーラー', 'esca-dotfiles': 'Niri / Hyprland のデスクトップ設定'
 };
-const FALLBACK = KNOWN.map(n => ({ name: n, description: null, created_at: null, pushed_at: null, has_pages: n !== 'yt-fzf-sh', fork: false, html_url: `https://github.com/${USER}/${n}`, homepage: null }));
+const FALLBACK = KNOWN.map(n => ({ name: n, description: null, created_at: null, pushed_at: null, has_pages: !NO_PAGE.includes(n), fork: false, html_url: `https://github.com/${USER}/${n}`, homepage: null }));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jp = d => d ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日` : '';
@@ -137,7 +153,7 @@ function pageUrl(r) {
   if (r.has_pages) return `https://${USER}.github.io/${r.name}/`;
   return null;
 }
-function shape(list) {
+function shape(list, dated) {
   return list.filter(r => !r.fork && !r.archived && !SELF.includes(r.name)).map(r => ({
     name: r.name,
     title: NAMES[r.name] || r.name.replace(/[-_]+/g, ' '),
@@ -146,7 +162,7 @@ function shape(list) {
     upd: r.pushed_at ? new Date(r.pushed_at) : null,
     page: pageUrl(r),
     code: r.html_url
-  }));
+  })).concat(EXTRA.map(x => ({ ...x, made: dated ? new Date(x.made) : null, upd: null })));
 }
 async function load() {
   // 6秒待っても返事がなければあきらめて、前に読み込んだ内容か、登録済みの作品を出す
@@ -268,7 +284,7 @@ $('s-new').addEventListener('click', () => setSort('new'));
 $('s-old').addEventListener('click', () => setSort('old'));
 $('s-upd').addEventListener('click', () => setSort('upd'));
 load().then(({ data, at }) => {
-  items = shape(Array.isArray(data) ? data : FALLBACK);
+  items = shape(Array.isArray(data) ? data : FALLBACK, !!at);
   renderNums();
   renderCards();
   ro.observe(fig);
